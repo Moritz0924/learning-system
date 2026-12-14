@@ -14,8 +14,9 @@ from backend.app import models  # noqa: F401
 from backend.app.db import Base
 
 config = context.config
-if os.getenv("DATABASE_URL"):
-    config.set_main_option("sqlalchemy.url", os.environ["DATABASE_URL"])
+if database_url := os.getenv("DATABASE_URL"):
+    # Alembic stores this option in ConfigParser, where a literal % is escaped as %%.
+    config.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 target_metadata = Base.metadata
 
 

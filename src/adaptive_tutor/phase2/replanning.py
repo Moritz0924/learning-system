@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any
 from uuid import uuid4
 
 from .schemas import ObserverDecision, PlanAdjustment
+from .planner_proposals import proposal_expires_at
 
 
 def build_observer_signals(
@@ -71,11 +73,35 @@ def decide_observer_action_from_signals(signals: dict[str, Any] | None) -> Obser
         **source.get("missing_data_strategy", {}),
         **normalized.get("missing_data_strategy", {}),
     }
+    normalized["automatic_adjustment_allowed"] = not bool(normalized["missing_data_strategy"])
     decision = decide_observer_action(
         completion_rate_7d=normalized["completion_rate_7d"],
         correctness_rate=normalized["correctness_rate"],
         mastery_delta=normalized["mastery_delta"],
     )
+    phase_assessment = normalized.get("phase_assessment")
+    if isinstance(phase_assessment, dict):
+        phase_status = str(phase_assessment.get("status") or "").lower()
+        next_action = str(phase_assessment.get("next_action") or "").lower()
+        try:
+            readiness_score = float(phase_assessment.get("readiness_score") or 0)
+        except (TypeError, ValueError):
+            readiness_score = 0
+        if phase_status != "graded" and decision.decision == "advance":
+            normalized["phase_gate"] = "assessment_not_graded"
+            decision = ObserverDecision(
+                decision="keep",
+                evidence_json=normalized,
+                rationale="Phase assessment must be graded before advancing the learning path.",
+            )
+        elif phase_status == "graded" and (next_action == "review" or readiness_score < 70):
+            if decision.decision in {"keep", "advance"}:
+                normalized["phase_gate"] = "assessment_requires_review"
+                decision = ObserverDecision(
+                    decision="remediate",
+                    evidence_json=normalized,
+                    rationale="Phase assessment requires review before the learning path can advance.",
+                )
     return decision.model_copy(update={"evidence_json": normalized})
 
 
@@ -168,6 +194,12 @@ def generate_plan_adjustment(
     }
     if manual_request:
         evidence_json["manual_request"] = manual_request
+    active_plan = before_snapshot.get("active_plan", {})
+    operations = [
+        {"op": key, "value": value}
+        for key, value in patch_by_decision[decision.decision].items()
+    ]
+    created_at = datetime.now(timezone.utc)
     return PlanAdjustment(
         adjustment_id=f"adjustment-{uuid4()}",
         user_id=user_id,
@@ -176,6 +208,8 @@ def generate_plan_adjustment(
         trigger_type=trigger_type,
         decision=decision.decision,
         status="proposed",
+        policy_version="phase2-observer-v1",
+        automation_allowed=decision.decision != "keep",
         evidence_json=evidence_json,
         before_snapshot=before_snapshot,
         after_snapshot=after_snapshot,
@@ -187,6 +221,11 @@ def generate_plan_adjustment(
             "evidence_labels": _evidence_labels(signals),
             "missing_data_strategy": signals.get("missing_data_strategy", {}),
         },
+        base_plan_version=int(active_plan.get("version", 1)),
+        expires_at=proposal_expires_at(created_at),
+        risk_level="medium" if decision.decision != "keep" else "low",
+        requires_confirmation=decision.decision != "keep",
+        operations=operations,
     )
 
 

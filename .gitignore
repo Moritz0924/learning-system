@@ -11,10 +11,21 @@ venv/
 # Local runtime data
 *.db
 tmp/
+.tmp/
+.pytest_cache/
+.pytest-tmp/
+.pytest-tmp-hybrid-v3-*/
+.worktrees/
 output/
 
 # Frontend
 node_modules/
+frontend/.next/
+frontend/.next-e2e/
+frontend/.next-verify/
+frontend/playwright-report/
+frontend/test-results/
+frontend/tsconfig.tsbuildinfo
 dist/
 build/
 

@@ -1,0 +1,135 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  backend-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install backend dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Compile Python sources
+        run: python -m compileall backend src tests -q
+      - name: Run backend tests
+        run: python -m pytest
+      - name: Run deterministic Assessment V2 evaluations
+        run: python scripts/run-assessment-v2-evals.py
+      - name: Check whitespace errors
+        run: git diff --check
+
+  frontend-quality:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Verify route contracts
+        run: npm run test:ui-routes
+      - name: Lint frontend
+        run: npm run lint
+      - name: Build frontend
+        run: npm run build
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+  frontend-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install backend dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+      - name: Install Chromium
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+      - name: Run Chromium end-to-end tests
+        working-directory: frontend
+        run: npm run test:e2e -- --project=chromium
+
+  migration-postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: adaptive_tutor
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres@ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d adaptive_tutor"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres%40ci@127.0.0.1:5432/adaptive_tutor
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install backend dependencies
+        run: python -m pip install -e ".[dev]"
+      - name: Upgrade, downgrade, and re-upgrade PostgreSQL
+        run: |
+          python -m alembic -c backend/alembic.ini upgrade head
+          python -m alembic -c backend/alembic.ini downgrade 20260626_0004
+          python -m alembic -c backend/alembic.ini upgrade head
+      - name: Verify a single migration head
+        shell: bash
+        run: |
+          test "$(python -m alembic -c backend/alembic.ini heads | grep -c '(head)')" -eq 1
+      - name: Verify PostgreSQL extension, tables, and indexes
+        run: python scripts/verify-postgres-migrations.py
+      - name: Verify Assessment V2 PostgreSQL schema and idempotency indexes
+        run: python scripts/verify-postgres-assessment-v2.py
+      - name: Verify PostgreSQL memory repository concurrency and transactions
+        run: python scripts/verify-postgres-memory-repository.py
+
+  docker-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate a JWT signing key for this build job
+        run: printf 'JWT_SECRET_KEY=%s\n' "$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Validate Compose configuration
+        run: docker compose -f docker-compose.yml config --quiet
+      - name: Build Compose images without cache
+        run: docker compose -f docker-compose.yml build --no-cache

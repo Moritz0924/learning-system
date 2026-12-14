@@ -2,11 +2,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from hashlib import sha256
+from typing import Any
 
 from .assessment import build_assessment_draft
 from .ports import Phase2Dependencies
 from .rag import InMemoryRagRepository
-from .schemas import AssessmentAttemptResult, AssessmentDraft, MasteryUpdate, PlanAdjustment, RetrievedChunk
+from .schemas import AssessmentAttemptResult, AssessmentDraft, MasteryUpdate, PlanAdjustment, RetrievedChunk, TutorContext
 
 
 class MockEmbeddingClient:
@@ -21,7 +22,15 @@ class MockOCRClient:
 
 
 class MockLLMClient:
-    def complete(self, *, role: str, prompt: str, context: list[RetrievedChunk] | None = None) -> str:
+    def complete(
+        self,
+        *,
+        role: str,
+        prompt: str,
+        tutor_context: TutorContext | None = None,
+        conversation_context: dict[str, Any] | None = None,
+        context: list[RetrievedChunk] | None = None,
+    ) -> str:
         if role == "teacher" and context:
             return f"{prompt} Based on {context[0].citation_label}, retrieval grounds the answer in sources."
         return f"{role}: {prompt}".strip()
@@ -31,18 +40,45 @@ class MockLLMClient:
 class InMemoryStateRepository:
     snapshots: dict[tuple[str, str], dict] = field(default_factory=dict)
 
-    def load_context(self, user_id: str, goal_id: str) -> dict:
+    def load_context(self, user_id: str, goal_id: str, task_id: str | None = None) -> dict:
         key = (user_id, goal_id)
         if key not in self.snapshots:
             self.snapshots[key] = {
                 "user_id": user_id,
                 "goal_id": goal_id,
+                "learning_goal": {
+                    "goal_id": goal_id,
+                    "title": "Build AI applications",
+                    "target_outcome": "Ship a grounded tutor",
+                    "domain": "ai_app_dev",
+                    "deadline": None,
+                    "weekly_hours_target": 8,
+                },
+                "learning_preferences": {"style": "examples_first"},
                 "active_plan": {"id": "plan-1", "version": 1},
-                "current_task": {"knowledge_node_ids": ["rag_foundations"]},
+                "current_task": {
+                    "task_id": "task-1",
+                    "title": "RAG foundations",
+                    "objective": "Explain retrieval before generation",
+                    "task_type": "study",
+                    "knowledge_node_id": "rag_foundations",
+                    "knowledge_node_ids": ["rag_foundations"],
+                    "estimated_minutes": 45,
+                    "status": "active",
+                },
                 "mastery_summary": {"rag_foundations": {"score": 60}},
                 "recent_learning_events": [],
+                "memory_privacy_settings": {
+                    "enabled": True,
+                    "allow_explicit_user": True,
+                    "allow_system_inference": False,
+                    "allow_learning_results": True,
+                },
             }
-        return self.snapshots[key]
+        snapshot = self.snapshots[key]
+        if task_id is not None:
+            snapshot = {**snapshot, "current_task": {**snapshot["current_task"], "task_id": task_id}}
+        return snapshot
 
     def refresh_snapshot(self, user_id: str, goal_id: str, updates: dict) -> dict:
         snapshot = self.load_context(user_id, goal_id)
@@ -94,6 +130,9 @@ class InMemoryAuditSink:
 
 
 def build_mock_phase2_dependencies() -> Phase2Dependencies:
+    from backend.app.application.memory_gate_service import decide_memory_candidates
+    from backend.app.application.memory_context_service import build_tutor_context
+
     embedding = MockEmbeddingClient()
     return Phase2Dependencies(
         state_repository=InMemoryStateRepository(),
@@ -105,4 +144,6 @@ def build_mock_phase2_dependencies() -> Phase2Dependencies:
         embedding_client=embedding,
         ocr_client=MockOCRClient(),
         assessment_factory=build_assessment_draft,
+        tutor_context_factory=build_tutor_context,
+        memory_gate=decide_memory_candidates,
     )

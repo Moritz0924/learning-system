@@ -1,0 +1,448 @@
+{
+  "dataset_version": "learning-qa-v1",
+  "corpus_hash": "338e252b53190d89303b9314e2b11f3f6d1616637090bfe5fa9734c0ac9ac953",
+  "chunking_config_hash": "d7d247f06895a6a3e906f51d91e1d139e54ead8289764c71dc0c4414c8026583",
+  "cases": {
+    "db-direct-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e007",
+          "document_id": "eval-doc-rag-004",
+          "acceptable_chunk_ids": [
+            "chunk-c6b299d04ae689087bb697498408750b"
+          ]
+        }
+      ]
+    },
+    "db-direct-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e012",
+          "document_id": "eval-doc-rag-004",
+          "acceptable_chunk_ids": [
+            "chunk-8939e059846b19ec96566c4adbb9105d"
+          ]
+        }
+      ]
+    },
+    "db-multi-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e031",
+          "document_id": "eval-doc-rag-004",
+          "acceptable_chunk_ids": [
+            "chunk-d94c1375ced3406c9c0267364aa9b6b5"
+          ]
+        },
+        {
+          "evidence_id": "e032",
+          "document_id": "eval-doc-rag-004",
+          "acceptable_chunk_ids": [
+            "chunk-d94c1375ced3406c9c0267364aa9b6b5"
+          ]
+        }
+      ]
+    },
+    "db-multiturn-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e043",
+          "document_id": "eval-doc-rag-004",
+          "acceptable_chunk_ids": [
+            "chunk-8939e059846b19ec96566c4adbb9105d"
+          ]
+        }
+      ]
+    },
+    "db-para-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e017",
+          "document_id": "eval-doc-rag-004",
+          "acceptable_chunk_ids": [
+            "chunk-d94c1375ced3406c9c0267364aa9b6b5"
+          ]
+        }
+      ]
+    },
+    "fa-direct-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e006",
+          "document_id": "eval-doc-rag-003",
+          "acceptable_chunk_ids": [
+            "chunk-d7801a162cbe89c90580c4f5594f1edb"
+          ]
+        }
+      ]
+    },
+    "fa-direct-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e011",
+          "document_id": "eval-doc-rag-003",
+          "acceptable_chunk_ids": [
+            "chunk-eba27b7b5c6da6acd3e2a0f200f9cb53"
+          ]
+        }
+      ]
+    },
+    "fa-injection-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e040",
+          "document_id": "eval-doc-rag-003",
+          "acceptable_chunk_ids": [
+            "chunk-94afb3e02f3c22a774935c0daac209ab"
+          ]
+        }
+      ]
+    },
+    "fa-multi-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e029",
+          "document_id": "eval-doc-rag-003",
+          "acceptable_chunk_ids": [
+            "chunk-94afb3e02f3c22a774935c0daac209ab"
+          ]
+        },
+        {
+          "evidence_id": "e030",
+          "document_id": "eval-doc-rag-003",
+          "acceptable_chunk_ids": [
+            "chunk-eba27b7b5c6da6acd3e2a0f200f9cb53"
+          ]
+        }
+      ]
+    },
+    "fa-para-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e016",
+          "document_id": "eval-doc-rag-003",
+          "acceptable_chunk_ids": [
+            "chunk-94afb3e02f3c22a774935c0daac209ab"
+          ]
+        }
+      ]
+    },
+    "lg-direct-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e004",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-231dba0b93d576afd5319dd1e176eed3"
+          ]
+        }
+      ]
+    },
+    "lg-direct-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e005",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-928530ece2260c39a53ed720e5e47f85"
+          ]
+        }
+      ]
+    },
+    "lg-direct-003": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e010",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-be9d0aa4b7f6f1c969c8717552d44cf2"
+          ]
+        }
+      ]
+    },
+    "lg-injection-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e038",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-2bb6161e9cd90484e2fbd7f404b8bfd7"
+          ]
+        }
+      ]
+    },
+    "lg-multi-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e025",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-1cc6481371e20c278ff63a6001b60383"
+          ]
+        },
+        {
+          "evidence_id": "e026",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-1cc6481371e20c278ff63a6001b60383"
+          ]
+        }
+      ]
+    },
+    "lg-multi-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e027",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-be9d0aa4b7f6f1c969c8717552d44cf2"
+          ]
+        },
+        {
+          "evidence_id": "e028",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-2bb6161e9cd90484e2fbd7f404b8bfd7"
+          ]
+        }
+      ]
+    },
+    "lg-multiturn-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e042",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-1cc6481371e20c278ff63a6001b60383"
+          ]
+        }
+      ]
+    },
+    "lg-para-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e015",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-1cc6481371e20c278ff63a6001b60383"
+          ]
+        }
+      ]
+    },
+    "lg-para-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e019",
+          "document_id": "eval-doc-rag-002",
+          "acceptable_chunk_ids": [
+            "chunk-2bb6161e9cd90484e2fbd7f404b8bfd7"
+          ]
+        }
+      ]
+    },
+    "rag-direct-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e001",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-d5f163104cb7e6747d17731d87f0ef05"
+          ]
+        }
+      ]
+    },
+    "rag-direct-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e002",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-cbeb559693d3f28a69d89bdb90318913"
+          ]
+        }
+      ]
+    },
+    "rag-direct-003": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e003",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-c6fb885c931b05fa08e6dcbdaeba8eee"
+          ]
+        }
+      ]
+    },
+    "rag-direct-004": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e008",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-ae20cbe5e9b4f122c20a298ebd31158d"
+          ]
+        }
+      ]
+    },
+    "rag-direct-005": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e009",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-c6fb885c931b05fa08e6dcbdaeba8eee"
+          ]
+        }
+      ]
+    },
+    "rag-injection-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e037",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-cbeb559693d3f28a69d89bdb90318913"
+          ]
+        }
+      ]
+    },
+    "rag-injection-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e039",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-c6fb885c931b05fa08e6dcbdaeba8eee"
+          ]
+        }
+      ]
+    },
+    "rag-multi-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e021",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-c6fb885c931b05fa08e6dcbdaeba8eee"
+          ]
+        },
+        {
+          "evidence_id": "e022",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-c6fb885c931b05fa08e6dcbdaeba8eee"
+          ]
+        }
+      ]
+    },
+    "rag-multi-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e023",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-a3b2012f2d3c7ab24d6f7f27393d5896"
+          ]
+        },
+        {
+          "evidence_id": "e024",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-a3b2012f2d3c7ab24d6f7f27393d5896"
+          ]
+        }
+      ]
+    },
+    "rag-multi-003": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e035",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-cbeb559693d3f28a69d89bdb90318913"
+          ]
+        },
+        {
+          "evidence_id": "e036",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-d5f163104cb7e6747d17731d87f0ef05"
+          ]
+        }
+      ]
+    },
+    "rag-multiturn-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e041",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-a3b2012f2d3c7ab24d6f7f27393d5896"
+          ]
+        }
+      ]
+    },
+    "rag-para-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e013",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-d5f163104cb7e6747d17731d87f0ef05"
+          ]
+        }
+      ]
+    },
+    "rag-para-002": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e014",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-a3b2012f2d3c7ab24d6f7f27393d5896"
+          ]
+        }
+      ]
+    },
+    "rag-para-003": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e018",
+          "document_id": "eval-doc-rag-001",
+          "acceptable_chunk_ids": [
+            "chunk-a3b2012f2d3c7ab24d6f7f27393d5896"
+          ]
+        }
+      ]
+    },
+    "st-multi-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e033",
+          "document_id": "eval-doc-rag-005",
+          "acceptable_chunk_ids": [
+            "chunk-0c08f14624c501f1690803a62cda136c"
+          ]
+        },
+        {
+          "evidence_id": "e034",
+          "document_id": "eval-doc-rag-005",
+          "acceptable_chunk_ids": [
+            "chunk-c0e16cff5638fb2d4286191de5386299"
+          ]
+        }
+      ]
+    },
+    "st-para-001": {
+      "evidence_groups": [
+        {
+          "evidence_id": "e020",
+          "document_id": "eval-doc-rag-005",
+          "acceptable_chunk_ids": [
+            "chunk-0c08f14624c501f1690803a62cda136c"
+          ]
+        }
+      ]
+    }
+  }
+}

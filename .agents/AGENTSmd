@@ -1,0 +1,1066 @@
+# AGENTS.md
+
+# Learning System — AI Coding Agent Engineering Rules
+
+本文件定义 Codex、Claude Code、Cursor Agent 或其他 AI Coding Agent 在本仓库中的开发规则。
+
+目标不是最大化代码生成速度，而是：
+
+> 在保证系统可理解、可验证、可维护的前提下，提高开发效率。
+
+核心原则：
+
+```text
+Human decides.
+AI implements.
+Tests verify.
+Reality judges.
+```
+
+即：
+
+```text
+人负责需求、边界、架构与验收
+AI 负责分析、实现、测试与辅助 Review
+真实环境决定功能是否真正正确
+```
+
+---
+
+# 1. 项目背景
+
+Learning System 是一个 AI 驱动的自适应学习系统。
+
+主要技术栈：
+
+```text
+Frontend
+↓
+FastAPI
+↓
+Application / Domain Services
+↓
+LangGraph
+↓
+RAG Retrieval
+↓
+PostgreSQL / Redis / Qdrant
+↓
+LLM Providers
+```
+
+核心学习链路主要包括：
+
+```text
+普通学习：
+load_context
+→ retrieve_context
+→ agent/tool
+→ teacher
+→ observer
+→ memory_gate
+→ persist
+
+
+初次学习：
+load_context
+→ diagnosis
+→ planner
+→ memory_gate
+→ persist
+
+
+测评闭环：
+build_assessment
+→ 用户答题
+→ grade_assessment
+→ observer
+→ planner / memory_gate
+→ persist
+
+
+自适应闭环：
+用户行为
+→ observer
+→ planner
+→ memory_gate
+→ persist
+→ 下一轮 load_context
+```
+
+任何 AI 修改都必须尊重现有业务链路。
+
+禁止为了“代码更优雅”而破坏已有行为。
+
+---
+
+# 2. AI 的职责边界
+
+AI 可以主动完成：
+
+- 阅读代码
+- 分析调用链
+- 定位 Root Cause
+- 提出修改方案
+- 编写代码
+- 补充测试
+- 重构局部重复代码
+- 修复类型问题
+- 修复 lint 问题
+- 编写文档
+- 执行 Review
+- 分析测试失败
+- 分析日志
+
+AI 不得自行决定：
+
+- 新业务需求
+- 新产品功能
+- 大规模架构调整
+- 数据模型重构
+- 新基础设施
+- 新中间件
+- 新框架
+- 大规模目录重构
+- 无明确需求的抽象层
+- “未来可能需要”的功能
+
+---
+
+# 3. 开发前必须先分析
+
+任何非 trivial 修改，在修改代码之前必须先输出：
+
+```text
+1. Problem
+   当前问题是什么？
+
+2. Root Cause
+   根因是什么？
+
+3. Current Flow
+   当前调用链是什么？
+
+4. Impacted Files
+   哪些文件会受到影响？
+
+5. Proposed Change
+   准备怎么改？
+
+6. Test Plan
+   准备如何证明修复有效？
+
+7. Non-goals
+   明确哪些事情本次不做？
+```
+
+禁止：
+
+```text
+读取需求
+↓
+直接批量修改代码
+```
+
+---
+
+# 4. Requirement First
+
+AI 不允许把“解决方案”误认为“需求”。
+
+例如：
+
+错误：
+
+```text
+需求：
+重构 SecretStore
+```
+
+正确：
+
+```text
+问题：
+用户无法在 Docker 环境下持久化保存 API Key。
+
+Expected Behavior：
+用户保存 API Key 后，即使服务重启，配置仍然存在。
+```
+
+所有实现必须围绕：
+
+```text
+Expected Behavior
++
+Acceptance Criteria
+```
+
+展开。
+
+---
+
+# 5. Acceptance Criteria
+
+每个功能至少应有明确的验收标准。
+
+示例：
+
+```text
+AC-1
+保存 API Key 返回成功。
+
+AC-2
+数据库中不存在明文 API Key。
+
+AC-3
+服务重启后配置仍然存在。
+
+AC-4
+用户不能读取其他用户的 Key。
+
+AC-5
+删除 Key 后状态正确变成未配置。
+```
+
+AI 编写测试时，应优先根据 Acceptance Criteria 编写，而不是根据当前 Implementation。
+
+---
+
+# 6. Non-goals
+
+每个 Feature 必须明确：
+
+```text
+本次不做什么。
+```
+
+AI 必须严格遵守。
+
+例如：
+
+```text
+本次不做：
+
+- Key Rotation
+- Vault
+- AWS KMS
+- Secret Versioning
+- 多 Secret Provider
+```
+
+如果 AI 认为 Non-goal 中某项必须实现：
+
+不得自行实现。
+
+必须首先说明原因。
+
+---
+
+# 7. Architecture Rules
+
+## 7.1 先理解调用链
+
+修改业务逻辑之前必须明确：
+
+```text
+Input
+↓
+Router / Entry
+↓
+Service
+↓
+Domain Logic
+↓
+Infrastructure
+↓
+Persistence / External Service
+↓
+Output
+```
+
+涉及 LangGraph 时必须明确：
+
+```text
+Old State
+↓
+Node
+↓
+New State
+```
+
+---
+
+## 7.2 Source of Truth
+
+任何重要状态必须明确唯一：
+
+**Source of Truth（单一事实来源）**
+
+禁止出现：
+
+```text
+Frontend 一份
+Redis 一份
+PostgreSQL 一份
+LangGraph State 一份
+
+但没有明确哪个是真实状态。
+```
+
+涉及状态持久化时，AI 必须指出：
+
+```text
+状态由谁创建？
+谁修改？
+谁读取？
+谁持久化？
+谁恢复？
+```
+
+---
+
+# 8. Minimal Change Principle
+
+遵循：
+
+**Minimal Change Principle（最小修改原则）**
+
+优先：
+
+```text
+修改现有代码
+```
+
+而不是：
+
+```text
+新增 Framework
+新增 Service
+新增 Adapter
+新增 Registry
+新增 Factory
+```
+
+普通 Feature 建议：
+
+```text
+核心修改文件 ≤ 5
+新增主要抽象 ≤ 1
+新增 Service ≤ 1
+新增数据库实体 ≤ 1
+```
+
+这不是硬限制。
+
+如果超过，AI 必须解释：
+
+```text
+为什么无法通过更小修改解决？
+```
+
+---
+
+# 9. YAGNI
+
+遵循：
+
+**YAGNI — You Aren't Gonna Need It**
+
+即：
+
+> 当前需求没有明确需要的能力，不提前实现。
+
+禁止以下理由单独成为设计依据：
+
+```text
+以后可能会使用
+未来方便扩展
+以后可能有多个 Provider
+未来也许需要微服务
+```
+
+---
+
+# 10. KISS
+
+遵循：
+
+**KISS — Keep It Simple**
+
+在满足当前需求的前提下：
+
+优先简单设计。
+
+例如当前只有一个实现：
+
+```text
+PostgresSecretStore
+```
+
+不要自动创建：
+
+```text
+SecretBackend
+SecretProvider
+SecretProviderFactory
+SecretRegistry
+SecretBackendManager
+SecretBackendAdapter
+```
+
+除非当前需求确实存在多个实现。
+
+---
+
+# 11. Two Implementation Rule
+
+如果一个 Interface / Abstract Base Class 当前只有一个实现：
+
+AI 必须首先考虑：
+
+```text
+这个抽象是否真的必要？
+```
+
+不要为了理论上的 extensibility 添加抽象。
+
+---
+
+# 12. Coding Rules
+
+AI 可以大量编写：
+
+- DTO
+- Schema
+- CRUD
+- Router
+- UI Component
+- CSS
+- Mapping
+- Serialization
+- Tests
+- Migration 初稿
+- Repository 基础代码
+
+以下属于高关注代码：
+
+```text
+Authentication
+Authorization
+Encryption
+Database Transaction
+State Transition
+Memory
+Planner
+Observer
+RAG Retrieval
+Streaming
+Concurrency
+Persistence
+Migration
+```
+
+这些代码可以由 AI 编写。
+
+但必须保持：
+
+```text
+可解释
+可验证
+可追踪
+```
+
+---
+
+# 13. No Silent Refactor
+
+修复一个 Feature 时：
+
+禁止顺手：
+
+```text
+重构附近代码
+重命名大量变量
+调整目录结构
+更换框架
+更换数据库模式
+重写无关模块
+```
+
+除非它们是修复当前问题的必要条件。
+
+原则：
+
+**One PR, One Problem.**
+
+---
+
+# 14. Testing Philosophy
+
+核心原则：
+
+> Tests should verify requirements, not implementation.
+
+测试验证需求。
+
+不是验证当前代码“有没有按照自己写的方式运行”。
+
+---
+
+# 15. Test Levels
+
+## Unit Test
+
+测试：
+
+```text
+纯函数
+局部业务规则
+单节点逻辑
+状态转换
+```
+
+---
+
+## Integration Test
+
+测试真实模块之间的组合。
+
+例如：
+
+```text
+FastAPI
+↓
+SQLAlchemy
+↓
+PostgreSQL
+```
+
+或者：
+
+```text
+Retriever
+↓
+Qdrant
+```
+
+如果核心依赖全部 Mock：
+
+不得称为 Integration Test。
+
+---
+
+## E2E Test
+
+从真实用户入口开始。
+
+例如：
+
+```text
+Browser
+↓
+Frontend
+↓
+FastAPI
+↓
+Database
+↓
+Restart
+↓
+重新读取
+```
+
+---
+
+# 16. 防止 Fake Green
+
+**Fake Green（测试假绿）**
+
+定义：
+
+```text
+测试全部通过
+但真实功能失败
+```
+
+AI 必须防止以下情况：
+
+```text
+Mock 掉真正出问题的依赖
+
+测试只验证 status code
+
+测试根据实现生成，而不是根据需求
+
+只测试 Happy Path
+
+没有验证持久化结果
+
+没有验证服务重启
+
+没有验证真实数据库
+
+没有验证真实权限边界
+```
+
+---
+
+# 17. Critical Dependencies Should Not Be Mocked
+
+如果某项依赖正是当前 Feature 要验证的核心：
+
+原则上不得 Mock。
+
+例如：
+
+```text
+PostgreSQL
+Redis
+Qdrant
+StateRepository
+Encryption Layer
+Filesystem
+Persistence Layer
+```
+
+---
+
+# 18. Regression Test Rule
+
+每一个生产 Bug / 真实 Bug 修复：
+
+必须增加对应：
+
+**Regression Test（回归测试）**
+
+例如：
+
+Bug：
+
+```text
+Docker 环境 API Key 保存失败。
+```
+
+必须留下类似：
+
+```text
+test_api_key_persists_in_runtime_environment
+```
+
+防止同类问题再次出现。
+
+---
+
+# 19. Failure Path
+
+除 Happy Path 外，应主动考虑：
+
+```text
+数据库不可用
+外部 API 超时
+LLM 失败
+错误输入
+权限不足
+重复请求
+空数据
+不存在数据
+重启
+并发
+网络异常
+```
+
+根据当前 Feature 风险选择必要场景。
+
+不要为了追求数量编写无意义测试。
+
+---
+
+# 20. Review Rules
+
+AI 完成 Coding 后应执行一次独立 Review。
+
+Review 时不要问：
+
+```text
+代码有没有问题？
+```
+
+而应检查：
+
+```text
+是否违反需求？
+
+是否修改了 Non-goal？
+
+是否存在隐藏副作用？
+
+是否产生重复状态？
+
+是否新增不必要抽象？
+
+是否有未覆盖失败路径？
+
+是否 Mock 掉真正关键依赖？
+
+是否存在安全问题？
+
+是否存在跨用户数据泄漏？
+
+是否存在事务问题？
+
+是否存在重启后状态丢失？
+```
+
+---
+
+# 21. Adversarial Review
+
+对于中高风险修改，应执行：
+
+**Adversarial Review（对抗式审查）**
+
+Prompt 思维：
+
+```text
+假设当前实现存在 Bug。
+
+不要根据已有测试判断正确性。
+
+只根据 Requirement 和 Acceptance Criteria，
+
+尝试设计能够证明当前实现错误的场景。
+```
+
+---
+
+# 22. Risk Levels
+
+## Low Risk
+
+例如：
+
+```text
+CSS
+UI 文案
+简单 Schema
+展示逻辑
+```
+
+允许：
+
+```text
+AI Review + 人工抽查
+```
+
+---
+
+## Medium Risk
+
+例如：
+
+```text
+Service
+Repository
+缓存
+RAG
+普通状态转换
+```
+
+要求：
+
+```text
+测试
++
+AI Review
++
+人工理解调用链
+```
+
+---
+
+## High Risk
+
+例如：
+
+```text
+Auth
+Authorization
+Secret
+Encryption
+Migration
+Transaction
+User Isolation
+State Persistence
+数据删除
+```
+
+要求：
+
+```text
+人工理解
++
+Integration Test
++
+Adversarial Review
++
+E2E
+```
+
+---
+
+# 23. Learning System State Rules
+
+涉及：
+
+```text
+Diagnosis
+Planner
+Observer
+Memory Gate
+Persist
+LangGraph
+```
+
+时，AI 必须明确：
+
+```text
+Before State
+↓
+Current Node
+↓
+After State
+```
+
+并说明：
+
+```text
+哪些字段被读取？
+
+哪些字段被修改？
+
+谁消费修改后的字段？
+
+是否持久化？
+
+什么时候恢复？
+
+task_id / user_id 是否正确贯穿？
+```
+
+---
+
+# 24. Tutor 链路修改要求
+
+涉及 Tutor 时，应优先检查完整调用链：
+
+```text
+begin_streaming_tutor_run
+↓
+TutorRunRequest
+↓
+prepare_streaming_context
+↓
+_prepare_tutor_context
+↓
+RAG Retrieval
+↓
+PreparedTutorContext
+↓
+execute_streaming_tutor_run
+↓
+_run_engine
+↓
+Phase2TutorEngine.run
+↓
+LangGraph Agent Graph
+↓
+Agent Nodes
+↓
+teacher
+↓
+teacher_delta_callback
+↓
+SSE Streaming
+↓
+TutorRunResult
+```
+
+不要只修改局部函数而忽略上下游。
+
+---
+
+# 25. Persistence Rule
+
+任何涉及状态或用户数据的修改必须回答：
+
+```text
+服务重启之后还存在吗？
+
+重新登录之后还存在吗？
+
+多用户之间是否隔离？
+
+失败时是否可能留下半完成状态？
+```
+
+---
+
+# 26. Security Rule
+
+涉及：
+
+```text
+API Key
+Token
+Password
+Secret
+Auth
+User Data
+```
+
+时：
+
+禁止：
+
+```text
+明文日志
+明文数据库存储
+响应中返回完整 Secret
+跨用户读取
+默认绕过权限
+```
+
+---
+
+# 27. Explain Before Merge
+
+核心代码最终必须能够回答：
+
+```text
+Why?
+为什么需要？
+
+Input?
+输入是什么？
+
+Output?
+输出是什么？
+
+Failure?
+失败会发生什么？
+
+Caller?
+谁调用？
+
+Dependency?
+依赖谁？
+
+Simpler Alternative?
+为什么不用更简单的方法？
+```
+
+如果无法回答：
+
+不应 Merge。
+
+---
+
+# 28. Definition of Done
+
+一个任务只有满足以下条件才算完成：
+
+```text
+□ Requirement 已满足
+
+□ Acceptance Criteria 已验证
+
+□ Non-goals 未突破
+
+□ 修改范围合理
+
+□ 没有无意义抽象
+
+□ Unit Tests 通过
+
+□ 必要 Integration Tests 通过
+
+□ 原有 Regression Tests 通过
+
+□ 高风险 Feature 完成 E2E
+
+□ 没有明显安全问题
+
+□ 核心逻辑可解释
+
+□ 没有遗留临时代码
+```
+
+---
+
+# 29. Forbidden Completion Statements
+
+AI 不得仅因为：
+
+```text
+pytest passed
+lint passed
+type check passed
+```
+
+就声明：
+
+```text
+任务已完全完成
+```
+
+正确结论应区分：
+
+```text
+Static Verification
+静态验证
+
+Automated Tests
+自动测试
+
+Integration Verification
+集成验证
+
+E2E Verification
+端到端验证
+
+Manual Verification
+人工验证
+```
+
+未执行的验证必须明确说明：
+
+```text
+Not verified.
+```
+
+不得假设通过。
+
+---
+
+# 30. 最终原则
+
+每次修改最终必须回答三个问题：
+
+```text
+WHY
+为什么改？
+
+HOW
+调用链发生了什么变化？
+
+EVIDENCE
+有什么证据证明它正确？
+```
+
+任何答案如果只是：
+
+```text
+AI thinks it should work.
+```
+
+则任务尚未完成。

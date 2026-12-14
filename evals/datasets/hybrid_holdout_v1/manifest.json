@@ -1,0 +1,26 @@
+{
+  "version": "hybrid-holdout-v1",
+  "status": "pending_human",
+  "digest_encoding": "UTF-8 after universal newline normalization to LF",
+  "files_sha256_lf": {
+    "protocol.json": "b79b751f24886fe19a0cef0a4a21c4ee4838e45fd9566983cdb99a0c635f5624",
+    "cases.jsonl": "627f70dcaec3678715df932dd5b988ec1ede216fba33f470228f04a5e90b245e",
+    "probes.jsonl": "b2d40d5e88af10f5c39369ca31f692f5085c024c9e85a49cb6525a88029a2c92",
+    "dev_families.json": "85c0d727f79c2b8c100aeb974a0a9e846ab4c930714d3bb78ceb130ba39b9eb4"
+  },
+  "corpus_files_sha256_lf": {
+    "database_transactions.md": "486d976489e0d9e89e286a47abb6233fa37b2ffb2ae8da9777dab8b37fc42b4c",
+    "fastapi_basics.md": "ef1c04512619cc3a5fbb7f6ff4ff314c9170ba9dff108f64972edf4d7aab6128",
+    "langgraph_state.md": "63acf4ed8f745f776c1f0a3e77405d81e11132408bc44c7bd4357aa98979587f",
+    "rag_basics.md": "22d128ca1cf895398d13d858145e64ba942b75db38293b425f6ba1fa761dba20",
+    "statistics_basics.md": "90e54af2a2dbdcf9c3760716fadff350f16f039402b611bb2ca413157d60ad56"
+  },
+  "case_counts": {
+    "term": 12,
+    "mixed": 12,
+    "paraphrase": 12,
+    "multi": 12,
+    "unanswerable": 12
+  },
+  "diagnostic_probe_count": 21
+}

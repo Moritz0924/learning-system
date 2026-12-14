@@ -1,14 +1,17 @@
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, timedelta
 from uuid import uuid4
 
-from sqlalchemy import select
+from sqlalchemy import case, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from backend.app.models import (
     BaselineDiagnostic,
+    Curriculum,
+    KnowledgeNode,
     LearnerProfile,
     LearningGoal,
     LearningPlan,
@@ -19,7 +22,7 @@ from backend.app.models import (
 )
 from backend.app.services.curriculum import ensure_curriculum_seeded
 from backend.app.services.diagnosis import build_baseline_diagnosis
-from backend.app.services.stage3 import load_learning_activity_summary, load_plan_adjustment
+from backend.app.application.learning_activity_service import load_learning_activity_summary, load_plan_adjustment
 
 
 @dataclass(frozen=True)
@@ -33,35 +36,65 @@ class DiagnosisSubmissionResult:
     evidence_json: dict
     active_plan_id: str
     active_plan_version: int
+    template_version: str = "legacy_unversioned"
+    template_hash: str | None = None
+    score_breakdown: dict = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class OnboardingInitializationResult:
+    goal: LearningGoal
+    diagnosis: DiagnosisSubmissionResult
+    state: dict
 
 
 class NotFoundError(LookupError):
     pass
 
 
+class DuplicateEmailError(ValueError):
+    """Deprecated compatibility exception retained for legacy unit-test imports."""
+
+
+def list_goals(session: Session, *, user_id: str) -> list[dict]:
+    goals = session.scalars(
+        select(LearningGoal)
+        .where(LearningGoal.user_id == user_id)
+        .order_by(
+            case((LearningGoal.status == "active", 0), else_=1),
+            LearningGoal.created_at.desc(),
+            LearningGoal.id.asc(),
+        )
+    ).all()
+    return [
+        {
+            "goal_id": goal.id,
+            "title": goal.title,
+            "target_outcome": goal.target_outcome,
+            "deadline": goal.deadline,
+            "weekly_hours_target": goal.weekly_hours_target,
+            "status": goal.status,
+            "created_at": goal.created_at,
+        }
+        for goal in goals
+    ]
+
+
 def create_goal(
     session: Session,
     *,
-    user_id: str | None,
-    email: str | None,
-    display_name: str | None,
+    user_id: str,
     title: str,
     target_outcome: str,
     deadline: str | date | None,
     weekly_hours_target: int,
     learning_preferences: dict,
     available_slots: dict | None = None,
+    commit: bool = True,
 ) -> LearningGoal:
-    user_id = user_id or f"user-{uuid4()}"
     user = session.get(User, user_id)
     if user is None:
-        user = User(
-            id=user_id,
-            email=email or f"{user_id}@example.test",
-            display_name=display_name or "Learner",
-            status="active",
-        )
-        session.add(user)
+        raise NotFoundError(f"user {user_id} not found")
     profile = session.get(LearnerProfile, user_id)
     if profile is None:
         session.add(
@@ -91,7 +124,14 @@ def create_goal(
         learning_preferences=learning_preferences,
     )
     session.add(goal)
-    session.commit()
+    if commit:
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            raise
+    else:
+        session.flush()
     return goal
 
 
@@ -102,8 +142,18 @@ def submit_onboarding_diagnosis(
     goal_id: str,
     self_assessment: dict,
     submitted_answers: dict,
+    commit: bool = True,
 ) -> DiagnosisSubmissionResult:
-    _load_goal_for_user(session, user_id=user_id, goal_id=goal_id)
+    goal = session.scalar(
+        select(LearningGoal)
+        .where(
+            LearningGoal.id == goal_id,
+            LearningGoal.user_id == user_id,
+        )
+        .with_for_update()
+    )
+    if goal is None:
+        raise NotFoundError(f"learning goal {goal_id} not found")
     curriculum = ensure_curriculum_seeded(session)
     result = build_baseline_diagnosis(
         session,
@@ -124,6 +174,15 @@ def submit_onboarding_diagnosis(
     )
     session.add(diagnostic)
     version = _next_plan_version(session, user_id, goal_id)
+    session.execute(
+        update(LearningPlan)
+        .where(
+            LearningPlan.user_id == user_id,
+            LearningPlan.goal_id == goal_id,
+            LearningPlan.status == "active",
+        )
+        .values(status="replaced")
+    )
     plan = LearningPlan(
         id=f"plan-{uuid4()}",
         user_id=user_id,
@@ -221,7 +280,8 @@ def submit_onboarding_diagnosis(
         snapshot.current_state = snapshot_payload
         snapshot.generated_from = generated_from
 
-    session.commit()
+    if commit:
+        session.commit()
     return DiagnosisSubmissionResult(
         baseline_diagnostic_id=diagnostic.id,
         entry_node_id=result.entry_node_id,
@@ -233,6 +293,50 @@ def submit_onboarding_diagnosis(
         active_plan_id=plan.id,
         active_plan_version=plan.version,
     )
+
+
+def initialize_onboarding(
+    session: Session,
+    *,
+    user_id: str,
+    title: str,
+    target_outcome: str,
+    deadline: str | date | None,
+    weekly_hours_target: int,
+    learning_preferences: dict,
+    available_slots: dict | None,
+    self_assessment: dict,
+    submitted_answers: dict,
+) -> OnboardingInitializationResult:
+    try:
+        goal = create_goal(
+            session,
+            user_id=user_id,
+            title=title,
+            target_outcome=target_outcome,
+            deadline=deadline,
+            weekly_hours_target=weekly_hours_target,
+            learning_preferences=learning_preferences,
+            available_slots=available_slots,
+            commit=False,
+        )
+        diagnosis = submit_onboarding_diagnosis(
+            session,
+            user_id=goal.user_id,
+            goal_id=goal.id,
+            self_assessment=self_assessment,
+            submitted_answers=submitted_answers,
+            commit=False,
+        )
+        state = get_current_state(session, user_id=goal.user_id, goal_id=goal.id)
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        raise
+    except Exception:
+        session.rollback()
+        raise
+    return OnboardingInitializationResult(goal=goal, diagnosis=diagnosis, state=state)
 
 
 def get_current_state(session: Session, *, user_id: str, goal_id: str) -> dict:
@@ -255,16 +359,187 @@ def get_current_state(session: Session, *, user_id: str, goal_id: str) -> dict:
         "goal": {"id": goal_id, "title": goal.title if goal else None},
         "active_plan": {"id": snapshot.active_plan_id, "version": snapshot.active_plan_version},
         "baseline_diagnostic": {"id": snapshot.baseline_diagnostic_id},
-        "mastery_summary": snapshot.mastery_summary,
+        "mastery_summary": _public_mastery_summary(session, snapshot.mastery_summary),
         "current_state": current_state,
         "generated_from": snapshot.generated_from,
         "latest_plan_adjustment": latest_adjustment,
         "today_tasks": tasks_payload,
         "updated_at": snapshot.updated_at,
+        "roadmap": _load_dynamic_roadmap(
+            session,
+            user_id=user_id,
+            goal_id=goal_id,
+            plan_id=snapshot.active_plan_id,
+            plan_version=snapshot.active_plan_version,
+        ),
+    }
+
+
+def _public_mastery_summary(session: Session, raw_summary: dict | None) -> list[dict]:
+    summary = raw_summary if isinstance(raw_summary, dict) else {}
+    node_ids = {
+        value.get("knowledge_node_id")
+        for value in summary.values()
+        if isinstance(value, dict) and isinstance(value.get("knowledge_node_id"), str)
+    }
+    titles = {
+        node.id: node.title
+        for node in session.scalars(select(KnowledgeNode).where(KnowledgeNode.id.in_(node_ids))).all()
+    } if node_ids else {}
+    items = []
+    for value in summary.values():
+        if not isinstance(value, dict):
+            continue
+        node_id = value.get("knowledge_node_id")
+        label = titles.get(node_id) if isinstance(node_id, str) else None
+        score = value.get("score")
+        confidence = value.get("confidence")
+        if not label or not isinstance(score, (int, float)) or not isinstance(confidence, (int, float)):
+            continue
+        evidence_count = value.get("evidence_count", 0)
+        items.append(
+            {
+                "label": label,
+                "score": score,
+                "confidence": confidence,
+                "evidence_count": evidence_count if isinstance(evidence_count, int) else 0,
+            }
+        )
+    return items
+
+
+def _load_dynamic_roadmap(
+    session: Session,
+    *,
+    user_id: str,
+    goal_id: str,
+    plan_id: str,
+    plan_version: int,
+) -> dict | None:
+    plan = session.scalar(
+        select(LearningPlan).where(
+            LearningPlan.id == plan_id,
+            LearningPlan.user_id == user_id,
+            LearningPlan.goal_id == goal_id,
+        )
+    )
+    if plan is None or plan.curriculum_id is None:
+        return None
+    curriculum = session.scalar(
+        select(Curriculum).where(
+            Curriculum.id == plan.curriculum_id,
+            Curriculum.owner_user_id == user_id,
+        )
+    )
+    if curriculum is None:
+        return None
+    nodes = list(
+        session.scalars(
+            select(KnowledgeNode)
+            .where(KnowledgeNode.curriculum_id == curriculum.id)
+            .order_by(KnowledgeNode.sequence, KnowledgeNode.id)
+        )
+    )
+    node_ids = [node.id for node in nodes]
+    tasks = list(
+        session.scalars(
+            select(PlanTask)
+            .where(
+                PlanTask.user_id == user_id,
+                PlanTask.goal_id == goal_id,
+                PlanTask.knowledge_node_id.in_(node_ids or [""]),
+            )
+            .order_by(PlanTask.scheduled_day, PlanTask.priority, PlanTask.id)
+        )
+    )
+    mastery_by_node = {
+        record.knowledge_node_id: record
+        for record in session.scalars(
+            select(MasteryRecord).where(
+                MasteryRecord.user_id == user_id,
+                MasteryRecord.goal_id == goal_id,
+                MasteryRecord.knowledge_node_id.in_(node_ids or [""]),
+            )
+        )
+    }
+    tasks_by_node: dict[str, list[PlanTask]] = {}
+    for task in tasks:
+        tasks_by_node.setdefault(task.knowledge_node_id, []).append(task)
+    active_tasks = [task for task in tasks if task.plan_id == plan.id]
+    first_open_task = next(
+        (task for task in active_tasks if (task.status or "").lower() not in {"completed", "done"}),
+        None,
+    )
+    stage_rows: dict[str, dict] = {}
+    locale = (plan.plan_json or {}).get("locale", "en-US")
+    for node in nodes:
+        metadata = dict(node.metadata_json or {})
+        stage_id = metadata.get("stage_id")
+        if not stage_id:
+            continue
+        locale = metadata.get("locale", locale)
+        node_tasks = tasks_by_node.get(node.id, [])
+        active_node_tasks = [task for task in node_tasks if task.plan_id == plan.id]
+        completed = any(
+            (task.status or "").lower() in {"completed", "done"} for task in node_tasks
+        )
+        current = first_open_task is not None and first_open_task.knowledge_node_id == node.id
+        status = "current" if current else ("completed" if completed else "locked")
+        selected_task = next(
+            (task for task in active_node_tasks if task.id == getattr(first_open_task, "id", None)),
+            next(iter(active_node_tasks), node_tasks[-1] if node_tasks else None),
+        )
+        mastery = mastery_by_node.get(node.id)
+        mastery_progress = (
+            round(max(0.0, min(100.0, mastery.mastery_score)) / 100, 4)
+            if mastery is not None
+            else 0.0
+        )
+        progress = mastery_progress if current or not completed else 1.0
+        stage = stage_rows.setdefault(
+            stage_id,
+            {
+                "stage_id": stage_id,
+                "title": metadata.get("stage_title", stage_id),
+                "objective": metadata.get("stage_objective", ""),
+                "order": int(metadata.get("stage_order", 0)),
+                "nodes": [],
+            },
+        )
+        stage["nodes"].append(
+            {
+                "node_id": metadata.get("node_id", node.id),
+                "knowledge_node_id": node.id,
+                "task_id": selected_task.id if selected_task else None,
+                "title": node.title,
+                "objective": metadata.get("objective", selected_task.objective if selected_task else ""),
+                "order": int(metadata.get("node_order", 0)),
+                "status": status,
+                "progress": progress,
+            }
+        )
+    stages = sorted(stage_rows.values(), key=lambda item: (item["order"], item["stage_id"]))
+    for stage in stages:
+        stage["nodes"].sort(key=lambda item: (item["order"], item["node_id"]))
+        stage["progress"] = round(
+            sum(node["progress"] for node in stage["nodes"]) / len(stage["nodes"]), 4
+        )
+        if all(node["status"] == "completed" for node in stage["nodes"]):
+            stage["status"] = "completed"
+        elif any(node["status"] == "current" for node in stage["nodes"]):
+            stage["status"] = "current"
+        else:
+            stage["status"] = "locked"
+    return {
+        "title": curriculum.title,
+        "locale": locale,
+        "plan_version": plan_version,
+        "stages": stages,
     }
 
 
 def get_today_tasks(session: Session, *, user_id: str, goal_id: str) -> dict:
+    _load_goal_for_user(session, user_id=user_id, goal_id=goal_id)
     snapshot = session.scalar(
         select(LearningStateSnapshot).where(
             LearningStateSnapshot.user_id == user_id,
@@ -274,13 +549,13 @@ def get_today_tasks(session: Session, *, user_id: str, goal_id: str) -> dict:
     task_query = select(PlanTask).where(
         PlanTask.user_id == user_id,
         PlanTask.goal_id == goal_id,
-        PlanTask.scheduled_day == 1,
+        PlanTask.scheduled_date == date.today(),
     )
     if snapshot and snapshot.active_plan_id:
         task_query = task_query.where(PlanTask.plan_id == snapshot.active_plan_id)
     tasks = list(
         session.scalars(
-            task_query.order_by(PlanTask.priority, PlanTask.id)
+            task_query.order_by(PlanTask.scheduled_date, PlanTask.priority, PlanTask.id)
         )
     )
     return {
