@@ -10,13 +10,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: "#263238",
-        muted: "#647276",
-        line: "#dfe7e8",
-        teal: "#008b8f",
-        tealSoft: "#e9f7f6",
+        ink: "#1c322f",
+        muted: "#586964",
+        line: "#dce2da",
+        teal: "#116451",
+        tealSoft: "#e2f0e7",
         amberSoft: "#fff7e4",
-        coral: "#d96858"
+        coral: "#b2412b"
       },
       boxShadow: {
         material: "0 1px 2px rgba(38, 50, 56, 0.08), 0 6px 20px rgba(38, 50, 56, 0.06)"

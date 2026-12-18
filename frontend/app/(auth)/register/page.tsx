@@ -51,9 +51,10 @@ export default function RegisterPage() {
     }
   }
 
-  return <main className="relative grid min-h-screen place-items-center bg-[#f7faf9] p-6">
+  return <main className="entry relative">
     <div className="absolute right-5 top-5"><LanguageToggle /></div>
-    <form onSubmit={submit} className="w-full max-w-md rounded-xl border border-line bg-white p-7 shadow-material">
+    <div className="entry-art"><div>{t("shell.productName")}</div></div>
+    <form onSubmit={submit} className="entry-form">
       <h1 className="text-2xl font-semibold">{t("auth.registerTitle")}</h1>
       <p className="mt-2 text-sm text-muted">{t("auth.registerDescription")}</p>
       {publicRegistrationEnabled === false && !inviteToken && <p role="status" className="mt-4 text-sm text-muted">{t("auth.invitationOnly")}</p>}

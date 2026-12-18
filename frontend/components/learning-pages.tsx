@@ -36,7 +36,7 @@ function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="mb-5 flex min-h-11 items-start justify-between gap-4">
+    <header className="lesson-title">
       <div>
         <div className="text-xs text-muted">{eyebrow}</div>
         <h1 className="mt-1 text-2xl font-semibold tracking-[0]">{title}</h1>
@@ -117,14 +117,15 @@ export function PathPage() {
 
   return (
     <>
-      <PageHeader
-        eyebrow={t("page.currentNode")}
-        title={currentNode?.title || state.roadmap?.title || state.goal.title || t("page.currentNodeFallback")}
-        description={currentNode?.objective || currentStage?.objective || t("roadmap.empty")}
-        actions={<HeaderActions task={stageTask} knowledgeNodeId={currentNode?.knowledge_node_id ?? null} />}
-      />
-
-      <section className="border-b border-line pb-6">
+      <div className="summit" key={currentNode?.node_id}>
+        <PageHeader
+          eyebrow={t("page.currentNode")}
+          title={currentNode?.title || state.roadmap?.title || state.goal.title || t("page.currentNodeFallback")}
+          description={currentNode?.objective || currentStage?.objective || t("roadmap.empty")}
+          actions={<HeaderActions task={stageTask} knowledgeNodeId={currentNode?.knowledge_node_id ?? null} />}
+        />
+      </div>
+      <section className="chapter-stats">
         <div className="grid grid-cols-4 gap-4 text-sm max-[940px]:grid-cols-2">
           <Metric label={t("page.estimated")} value={t("shell.minutes", { count: stageTask?.estimated_minutes ?? 0 })} />
           <Metric label={t("roadmap.current")} value={currentStage ? t(`roadmap.${currentStage.status}`) : t("roadmap.empty")} />
@@ -134,11 +135,11 @@ export function PathPage() {
       </section>
 
       {state.roadmap ? (
-        <section className="border-b border-line py-5" aria-label={state.roadmap.title}>
+        <section className="chapters" aria-label={state.roadmap.title}>
           <h2 className="font-semibold">{state.roadmap.title}</h2>
           <div className="mt-4 space-y-4">
-            {state.roadmap.stages.map((stage) => (
-              <article key={stage.stage_id} className={`border-l-2 pl-4 ${stage.status === "current" ? "border-teal" : "border-line"}`}>
+            {state.roadmap.stages.map((stage, index) => (
+              <article data-number={String(index + 1).padStart(2, "0")} key={stage.stage_id} className={`border-l-2 pl-4 ${stage.status === "current" ? "border-teal" : "border-line"}`}>
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-xs font-semibold text-teal">{t(`roadmap.${stage.status}`)}</div>
@@ -149,9 +150,9 @@ export function PathPage() {
                 </div>
                 <ol className="mt-3 space-y-2">
                   {stage.nodes.map((node) => (
-                    <li key={node.node_id} className={node.status === "current" ? "rounded-lg bg-tealSoft px-3 py-2" : "px-3 py-2"}>
+                    <li key={node.node_id} className="chapter-link">
                       <div className="flex items-center justify-between gap-3 text-sm">
-                        <span className="font-medium">{node.title}</span>
+                        <Link aria-current={currentNode?.node_id === node.node_id ? "step" : undefined} className="font-medium" href={`/path?node=${encodeURIComponent(node.node_id)}`}>{node.title}</Link>
                         <span className="text-xs text-muted">{t("roadmap.progress", { progress: Math.round(node.progress * 100) })}</span>
                       </div>
                     </li>
@@ -245,7 +246,7 @@ export function TodayPage() {
           </button>
         }
       />
-      <section className="grid gap-4 lg:grid-cols-[1fr_280px]">
+      <section className="lesson-columns">
         <TaskTable />
         <div className="rounded-lg border border-line bg-white p-5">
           <h2 className="font-semibold">{t("page.currentRecommendation")}</h2>
@@ -729,7 +730,7 @@ export function ProgressPage() {
         title={t("page.progressTitle")}
         description={t("page.progressDescription")}
       />
-      <section className="grid gap-4 lg:grid-cols-[1fr_360px]">
+      <section className="lesson-columns">
         <div className="rounded-lg border border-line bg-white p-5">
           <h2 className="font-semibold">{t("shell.mastery")}</h2>
           <div className="mt-4 space-y-4">
@@ -822,7 +823,7 @@ export function SettingsPage() {
         description={t("page.settingsDescription")}
       />
       <MemorySettingsPanel goalId={goalId || undefined} />
-      <section className="grid gap-4 lg:grid-cols-[1fr_360px]">
+      <section className="lesson-columns">
         <div className="space-y-4">
           <div className="rounded-lg border border-line bg-white p-5">
             <div className="mb-4">

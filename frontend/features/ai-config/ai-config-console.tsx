@@ -1,5 +1,7 @@
 "use client";
 
+import { StudyDock } from "@/components/study-controls";
+
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
@@ -146,8 +148,9 @@ export function AiConfigConsole() {
   }, [t]);
 
   return (
-    <main className="min-h-screen bg-[#f4f7f7] text-ink">
-      <header className="flex h-16 items-center justify-between border-b border-line bg-white px-5">
+    <main className="configuration min-h-screen bg-[#fffefa] text-ink">
+      <StudyDock />
+      <header className="flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-line bg-white px-5 py-3">
         <div className="flex items-center gap-3">
           <Link className="grid h-9 w-9 place-items-center rounded-lg border border-line text-muted hover:bg-[#f1f6f6]" href="/today" aria-label={t("config.back")}>
             <MdArrowBack />
@@ -163,8 +166,8 @@ export function AiConfigConsole() {
       {loading ? (
         <div className="grid min-h-[calc(100vh-64px)] place-items-center text-sm text-muted">{t("config.loading")}</div>
       ) : (
-        <div className="grid min-h-[calc(100vh-64px)] grid-cols-[180px_300px_minmax(520px,1fr)] max-[900px]:grid-cols-[150px_240px_minmax(420px,1fr)] max-[720px]:block">
-          <aside className="border-r border-line bg-[#f8fbfb] p-3">
+        <div className="grid min-h-[calc(100vh-64px)] grid-cols-[180px_300px_minmax(520px,1fr)] max-[1050px]:block">
+          <aside className="border-r border-line bg-[#f2f5ee] p-3">
             <div className="px-3 pb-3 pt-2 text-[11px] font-semibold tracking-[0.16em] text-muted">{t("config.category")}</div>
             {categories.map((item) => {
               const Icon = item.icon;

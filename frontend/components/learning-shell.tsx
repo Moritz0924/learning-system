@@ -6,7 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { ReactNode, useEffect, useMemo, useState } from "react";
 import type { IconType } from "react-icons";
 import {
-  MdAccountCircle,
   MdBookmarkBorder,
   MdBookmark,
   MdCheckCircle,
@@ -19,7 +18,8 @@ import {
   MdOpenInNew,
   MdPlayArrow,
   MdRadioButtonUnchecked,
-  MdSchool,
+  MdFullscreen,
+  MdFullscreenExit,
   MdSearch,
   MdSend,
   MdSync,
@@ -27,8 +27,8 @@ import {
 } from "react-icons/md";
 
 import { useLearning } from "@/components/learning-provider";
+import { StudyDock, StudyPulse } from "@/components/study-controls";
 import { LanguageToggle } from "@/components/language-toggle";
-import { useAuth } from "@/components/providers/auth-provider";
 import { useLocale } from "@/components/providers/locale-provider";
 import { localizeDemoTask, navItems, statusText } from "@/lib/learning-data";
 import type { Task } from "@/lib/learning-data";
@@ -36,10 +36,9 @@ import { translateEnum } from "@/lib/i18n.mjs";
 import { shouldNavigateToAiConfig } from "@/lib/ai-config-shortcut.mjs";
 
 export function LearningShell({ children }: { children: ReactNode }) {
-  const { t } = useLocale();
+  const { t, locale } = useLocale();
   const pathname = usePathname();
   const router = useRouter();
-  const { user, logout } = useAuth();
   const {
     askTutor,
     activeRunId,
@@ -66,7 +65,6 @@ export function LearningShell({ children }: { children: ReactNode }) {
     setAssessmentMode,
     setMessage,
     sourceResults,
-    status,
     toast,
     toggleSavedNode,
     adjustmentMessage,
@@ -81,19 +79,24 @@ export function LearningShell({ children }: { children: ReactNode }) {
     tutorErrorCode,
     tutorRunPhase,
   } = useLearning();
+  const [focused, setFocused] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [pathFilter, setPathFilter] = useState<"all" | "current" | "locked" | "completed">("all");
-  const [popover, setPopover] = useState<"notifications" | "profile" | null>(null);
+  const [popover, setPopover] = useState<"notifications" | null>(null);
 
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setPopover(null);
+        if (!resourceModal) setFocused(false);
+      }
       if (!shouldNavigateToAiConfig(event)) return;
       event.preventDefault();
       router.push("/ai-config");
     };
     window.addEventListener("keydown", navigate);
     return () => window.removeEventListener("keydown", navigate);
-  }, [router]);
+  }, [router, resourceModal]);
 
   const visibleStages = useMemo(() => {
     const stages = state.roadmap?.stages ?? [];
@@ -102,120 +105,125 @@ export function LearningShell({ children }: { children: ReactNode }) {
   const currentStage = state.roadmap?.stages.find((stage) => stage.status === "current");
 
   return (
-    <main className="min-h-screen bg-[#f7faf9] text-ink">
-      <div className="grid min-h-screen grid-cols-[206px_246px_minmax(480px,1fr)_410px] max-[1380px]:grid-cols-[76px_230px_minmax(520px,1fr)] max-[1380px]:[&_.rightRail]:col-span-3 max-[1380px]:[&_.rightRail]:grid max-[1380px]:[&_.rightRail]:grid-cols-2 max-[840px]:block">
-        <aside className="border-r border-line bg-white max-[840px]:sticky max-[840px]:top-0 max-[840px]:z-20 max-[840px]:border-b max-[840px]:border-r-0">
-          <div className="flex h-16 items-center gap-3 border-b border-line px-5 max-[1380px]:justify-center max-[1380px]:px-3 max-[840px]:h-14 max-[840px]:border-b-0">
-            <div className="grid h-9 w-9 place-items-center rounded-lg bg-teal text-white">
-              <MdSchool size={22} />
-            </div>
-            <div className="text-sm font-semibold max-[1380px]:hidden">
-              {t("shell.productName")}
-            </div>
-          </div>
-          <nav className="space-y-1 px-2 py-6 max-[840px]:flex max-[840px]:gap-1 max-[840px]:space-y-0 max-[840px]:overflow-x-auto max-[840px]:px-3 max-[840px]:py-2">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const selected = pathname === item.href;
-              return (
-                <Link
-                  key={item.id}
-                  href={item.href}
-                  className={`flex h-11 w-full items-center gap-3 rounded-lg px-4 text-sm transition ${
-                    selected ? "bg-tealSoft text-teal shadow-sm" : "text-muted hover:bg-[#f1f6f6]"
-                  } max-[1380px]:justify-center max-[1380px]:px-0 max-[840px]:h-10 max-[840px]:min-w-10`}
-                  title={t(item.labelKey)}
-                >
-                  <Icon size={22} />
-                  <span className="font-medium max-[1380px]:hidden">{t(item.labelKey)}</span>
-                </Link>
-              );
-            })}
-          </nav>
-          <div className="mt-auto border-t border-line px-5 py-6 text-sm max-[1380px]:hidden">
-            <div className="text-xs text-muted">{t("shell.currentPhase")}</div>
-            <div className="mt-2 font-semibold">{currentStage?.title || t("roadmap.empty")}</div>
-            {currentStage?.objective && <div className="mt-1 text-muted">{currentStage.objective}</div>}
-            <button className="mt-6 flex items-center gap-2 text-teal" onClick={() => router.push("/path")} type="button">
-              {t("shell.switchPhase")} <MdKeyboardArrowRight />
+    <main className="studio text-ink" data-focus={focused} data-path={pathname === "/path"}>
+      <div className="studio-grid">
+        <header className="masthead">
+          <div className="page-label">{t("pulse.navigation")} <span>/</span> {t(navItems.find(item => item.href === pathname)?.labelKey ?? "nav.path")}</div>
+          <StudyPulse />
+          <div className="studio-tools" onBlur={event => {
+            if (!event.currentTarget.contains(event.relatedTarget)) setPopover(null);
+          }}>
+            <button type="button" className="focus-toggle" aria-pressed={focused}
+              title={t(focused ? "pulse.exit" : "pulse.focus")} onClick={() => setFocused(value => !value)}>
+              {focused ? <MdFullscreenExit size={22} /> : <MdFullscreen size={22} />}
             </button>
-          </div>
-        </aside>
-
-        <section className="relative border-r border-line bg-white/80 px-5 py-6 max-[840px]:border-b">
-          <div className="flex items-center justify-between border-b border-line pb-4">
-            <h2 className="text-base font-semibold">{t("shell.learningRoadmap")}</h2>
-            <button
-              className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#edf4f3]"
-              title={t("shell.filterRoadmap")}
-              onClick={() => setFilterOpen((value) => !value)}
-              type="button"
-            >
-              <MdFilterList />
-            </button>
-          </div>
-          {filterOpen && (
-            <div className="mt-3 rounded-lg border border-line bg-white p-2 text-xs shadow-material">
-              {[
-                ["all", t("shell.all")],
-                ["current", t("roadmap.current")],
-                ["locked", t("roadmap.locked")],
-                ["completed", t("roadmap.completed")]
-              ].map(([value, label]) => (
-                <button
-                  key={value}
-                  className={`mr-2 rounded-lg px-3 py-2 ${pathFilter === value ? "bg-teal text-white" : "bg-[#f3f7f7] text-muted"}`}
-                  onClick={() => setPathFilter(value as "all" | "current" | "locked" | "completed")}
-                  type="button"
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="flex items-center gap-3 text-muted">
+              <LanguageToggle />
+              <button className="grid h-9 w-9 place-items-center rounded-full hover:bg-white/60"
+                onClick={() => setPopover(popover === "notifications" ? null : "notifications")}
+                aria-expanded={popover === "notifications"} title={t("shell.notifications")} type="button">
+                <MdNotificationsNone />
+              </button>
             </div>
-          )}
-          <div data-testid="server-roadmap" className="mt-7 space-y-5">
-            {visibleStages.map((stage) => (
-              <section key={stage.stage_id} aria-label={stage.title}>
-                <div className="mb-2 flex items-start justify-between gap-3 px-2">
-                  <div>
-                    <div className="text-xs font-semibold text-teal">{t(`roadmap.${stage.status}`)}</div>
-                    <h3 className="mt-1 text-sm font-semibold">{stage.title}</h3>
-                  </div>
-                  <span className="text-xs text-muted">{t("roadmap.progress", { progress: Math.round(stage.progress * 100) })}</span>
-                </div>
-                <div className="space-y-1">
-                  {stage.nodes.map((node) => (
-                    <button
-                      key={node.node_id}
-                      className={`grid w-full grid-cols-[18px_1fr] gap-2 rounded-lg px-2 py-2 text-left ${node.status === "current" ? "bg-tealSoft text-ink" : "hover:bg-[#f1f6f6]"}`}
-                      onClick={() => {
-                        notify(t("shell.nodeSelected", { phase: stage.title, title: node.title }));
-                        router.push(`/path?node=${encodeURIComponent(node.node_id)}`);
-                      }}
-                      type="button"
-                    >
-                      <span className={`mt-1 h-3.5 w-3.5 rounded-full border-2 ${node.status === "completed" ? "border-teal bg-teal" : node.status === "current" ? "border-teal bg-white" : "border-[#98a6aa] bg-white"}`} />
-                      <span>
-                        <span className="block text-sm font-semibold">{node.title}</span>
-                        <span className="mt-1 block text-xs text-muted">{t("roadmap.progress", { progress: Math.round(node.progress * 100) })}</span>
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </section>
-            ))}
-            {!state.roadmap && (
-              <div className="rounded-lg border border-line bg-white p-4 text-sm text-muted">
-                <p>{t("roadmap.empty")}</p>
-                <Link href="/diagnosis" className="mt-3 inline-flex font-semibold text-teal underline underline-offset-4">
-                  {t("roadmap.reassess")}
-                </Link>
+            {popover === "notifications" && (
+              <div className="absolute right-0 top-full z-20 w-64 rounded-lg border border-line bg-white p-3 text-xs shadow-material">
+                <div className="font-semibold text-ink">{t("shell.notifications")}</div>
+                <p className="mt-2 leading-5 text-muted">{t("shell.noNotifications")}</p>
               </div>
             )}
           </div>
-        </section>
+        </header>
+        <StudyDock />
+        <aside className="library">
+          <div className="brand">
+            <span className="seal" aria-hidden="true">{locale === "zh-CN" ? "习" : "AI"}</span>
+            <div className="brand-name">{t("shell.productName")}</div>
+          </div>
+          <div className="library-scroll">
+            <section className="outline-pane">
+              <div className="flex items-center justify-between border-b border-line pb-4">
+                <h2 className="text-base font-semibold">{t("shell.learningRoadmap")}</h2>
+                <button
+                  className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#edf4f3]"
+                  title={t("shell.filterRoadmap")}
+                  onClick={() => setFilterOpen((value) => !value)}
+                  type="button"
+                >
+                  <MdFilterList />
+                </button>
+              </div>
+              {filterOpen && (
+                <div className="mt-3 rounded-lg border border-line bg-white p-2 text-xs shadow-material">
+                  {[
+                    ["all", t("shell.all")],
+                    ["current", t("roadmap.current")],
+                    ["locked", t("roadmap.locked")],
+                    ["completed", t("roadmap.completed")]
+                  ].map(([value, label]) => (
+                    <button
+                      key={value}
+                      className={`mr-2 rounded-lg px-3 py-2 ${pathFilter === value ? "bg-teal text-white" : "bg-[#f3f7f7] text-muted"}`}
+                      onClick={() => setPathFilter(value as "all" | "current" | "locked" | "completed")}
+                      type="button"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div data-testid="server-roadmap" className="mt-7 space-y-5">
+                {visibleStages.map((stage) => (
+                  <section key={stage.stage_id} aria-label={stage.title}>
+                    <div className="mb-2 flex items-start justify-between gap-3 px-2">
+                      <div>
+                        <div className="text-xs font-semibold text-teal">{t(`roadmap.${stage.status}`)}</div>
+                        <h3 className="mt-1 text-sm font-semibold">{stage.title}</h3>
+                      </div>
+                      <span className="text-xs text-muted">{t("roadmap.progress", { progress: Math.round(stage.progress * 100) })}</span>
+                    </div>
+                    <div className="space-y-1">
+                      {stage.nodes.map((node) => (
+                        <button
+                          key={node.node_id}
+                          className={`grid w-full grid-cols-[18px_1fr] gap-2 rounded-lg px-2 py-2 text-left ${node.status === "current" ? "bg-tealSoft text-ink" : "hover:bg-[#f1f6f6]"}`}
+                          onClick={() => {
+                            notify(t("shell.nodeSelected", { phase: stage.title, title: node.title }));
+                            router.push(`/path?node=${encodeURIComponent(node.node_id)}`);
+                          }}
+                          type="button"
+                        >
+                          <span className={`mt-1 h-3.5 w-3.5 rounded-full border-2 ${node.status === "completed" ? "border-teal bg-teal" : node.status === "current" ? "border-teal bg-white" : "border-[#98a6aa] bg-white"}`} />
+                          <span>
+                            <span className="block text-sm font-semibold">{node.title}</span>
+                            <span className="mt-1 block text-xs text-muted">{t("roadmap.progress", { progress: Math.round(node.progress * 100) })}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                ))}
+                {!state.roadmap && (
+                  <div className="rounded-lg border border-line bg-white p-4 text-sm text-muted">
+                    <p>{t("roadmap.empty")}</p>
+                    <Link href="/diagnosis" className="mt-3 inline-flex font-semibold text-teal underline underline-offset-4">
+                      {t("roadmap.reassess")}
+                    </Link>
+                  </div>
+                )}
+              </div>
+              <div className="phase-info text-sm">
+                <div className="text-xs text-muted">{t("shell.currentPhase")}</div>
+                <div className="mt-2 font-semibold">{currentStage?.title || t("roadmap.empty")}</div>
+                {currentStage?.objective && <div className="mt-1 text-muted">{currentStage.objective}</div>}
+                <button className="mt-6 flex items-center gap-2 text-teal" onClick={() => router.push("/path")} type="button">
+                  {t("shell.switchPhase")} <MdKeyboardArrowRight />
+                </button>
+              </div>
+            </section>
+          </div>
+        </aside>
 
-        <section className="overflow-y-auto bg-[#fbfdfc] px-7 py-5">
+        <section key={pathname} className="lesson">
           {goalBootstrap === "bootstrapping" ? (
             <div className="grid min-h-64 place-items-center text-sm text-muted">{t("auth.checkingSession")}</div>
           ) : goalBootstrap === "failed" ? (
@@ -226,7 +234,7 @@ export function LearningShell({ children }: { children: ReactNode }) {
           ) : (
             <>
               {isDemoMode && (
-                <div data-testid="demo-mode-banner" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+                <div data-testid="demo-mode-banner" className="demo-strip">
                   {t("shell.demoMode")}
                 </div>
               )}
@@ -235,47 +243,12 @@ export function LearningShell({ children }: { children: ReactNode }) {
           )}
         </section>
 
-        <aside className="rightRail overflow-y-auto border-l border-line bg-white px-5 py-5">
-          <div className="relative mb-5 flex h-11 items-center justify-between border-b border-line pb-4">
+        <aside className="rightRail">
+          <div className="relative mb-5 flex min-h-11 items-center justify-between border-b border-line pb-4">
             <div className="flex items-center gap-3 text-sm font-semibold">
               <Image src="/coach-avatar.png" alt={t("shell.coachAlt")} width={34} height={34} className="rounded-full" />
               {t("shell.coach")}
             </div>
-            <div className="flex items-center gap-3 text-muted">
-              <LanguageToggle />
-              <button
-                className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#f1f6f6]"
-                onClick={() => setPopover(popover === "notifications" ? null : "notifications")}
-                title={t("shell.notifications")}
-                type="button"
-              >
-                <MdNotificationsNone />
-              </button>
-              <button
-                className="grid h-8 w-8 place-items-center rounded-lg hover:bg-[#f1f6f6]"
-                onClick={() => setPopover(popover === "profile" ? null : "profile")}
-                title={t("shell.account")}
-                type="button"
-              >
-                <MdAccountCircle />
-              </button>
-            </div>
-            {popover && (
-              <div className="absolute right-0 top-10 z-20 w-64 rounded-lg border border-line bg-white p-3 text-xs shadow-material">
-                {popover === "notifications" ? (
-                  <div>
-                    <div className="font-semibold text-ink">{t("shell.notifications")}</div>
-                    <p className="mt-2 leading-5 text-muted">{t("shell.noNotifications")}</p>
-                  </div>
-                ) : (
-                  <div>
-                    <div className="font-semibold text-ink">{user?.display_name}</div>
-                    <div className="mt-1 text-muted">{user?.email}</div>
-                    <button data-testid="logout" className="mt-3 rounded-lg border border-line px-3 py-2 text-teal" onClick={() => void logout()} type="button">{t("shell.logOut")}</button>
-                  </div>
-                )}
-              </div>
-            )}
           </div>
 
           <section className="rounded-lg border border-line bg-[#fbfdfc] p-4">
@@ -502,7 +475,6 @@ export function LearningShell({ children }: { children: ReactNode }) {
             )}
           </section>
 
-          <div className="mt-5 rounded-lg border border-line bg-[#fbfdfc] px-3 py-2 text-xs text-muted">{status}</div>
         </aside>
       </div>
 
@@ -532,7 +504,7 @@ export function LearningShell({ children }: { children: ReactNode }) {
       )}
 
       {toast && (
-        <div className="fixed bottom-5 left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-material">
+        <div role="status" className="studio-toast fixed left-1/2 z-50 flex -translate-x-1/2 items-center gap-3 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-material">
           {toast}
           <button className="grid h-6 w-6 place-items-center rounded hover:bg-white/10" onClick={dismissToast} title={t("shell.closeNotice")} type="button">
             <MdClose size={16} />
@@ -649,7 +621,7 @@ export function TaskTable({ compact = false }: { compact?: boolean }) {
   const { busy, completeTask, startTask, state } = useLearning();
   return (
     <div className="overflow-hidden rounded-lg border border-line bg-white">
-      <div className="grid grid-cols-[1.5fr_0.7fr_0.7fr_0.8fr_0.7fr] border-b border-line bg-[#f8fbfb] px-4 py-3 text-xs font-semibold text-muted max-[980px]:hidden">
+      <div className="task-heading grid border-b border-line bg-[#f2f5ee] px-4 py-3 text-xs font-semibold text-muted">
         <span>{t("shell.task")}</span>
         <span>{t("shell.type")}</span>
         <span>{t("shell.estimatedTime")}</span>
@@ -667,18 +639,18 @@ export function TaskTable({ compact = false }: { compact?: boolean }) {
         <div
           data-testid="task-row"
           key={task.id}
-          className={`grid items-center border-b border-line px-4 py-3 text-sm last:border-b-0 ${
-            compact ? "grid-cols-[1fr_72px]" : "grid-cols-[1.5fr_0.7fr_0.7fr_0.8fr_0.7fr] max-[980px]:grid-cols-[1fr_72px]"
+          className={`task-line grid items-center border-b border-line px-4 py-3 text-sm last:border-b-0 ${
+            compact ? "compact" : ""
           }`}
         >
           <span>
             {index + 1}. {displayTask.title}
             <span className="mt-1 block text-xs text-muted">{displayTask.objective}</span>
           </span>
-          {!compact && <span className="text-muted max-[980px]:hidden">{translateEnum(locale, "taskType", displayTask.task_type)}</span>}
-          {!compact && <span className="text-muted max-[980px]:hidden">{t("shell.minutes", { count: task.estimated_minutes })}</span>}
+          {!compact && <span className="text-muted">{translateEnum(locale, "taskType", displayTask.task_type)}</span>}
+          {!compact && <span className="text-muted">{t("shell.minutes", { count: task.estimated_minutes })}</span>}
           {!compact && (
-            <span className="flex items-center gap-2 max-[980px]:hidden">
+            <span className="flex items-center gap-2">
               <TaskStatusIcon status={task.status} />
               {statusText(task.status, t)}
             </span>
